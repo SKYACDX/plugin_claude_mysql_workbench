@@ -9,7 +9,7 @@ from wb import DefineModule, wbinputs
 import grt
 import mforms
 
-ModuleInfo = DefineModule(name="ClaudeSQL", author="WilbertACDX", version="1.0")
+ModuleInfo = DefineModule(name="ClaudeSQL", author="SKYACDX", version="1.0")
 
 MODEL = "sonnet"  # cambia a "opus" si quieres consultas mas finas (mas lento)
 TIMEOUT = 180
