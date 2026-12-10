@@ -22,7 +22,16 @@ SYSTEM = (
     "modificar datos, escribe la sentencia igual pero sin ejecutarla tu."
 )
 
-READ_ONLY = ("SELECT", "WITH", "SHOW", "DESCRIBE", "DESC", "EXPLAIN")
+SYSTEM_TEXT = (
+    "Eres un experto en MySQL 8. Recibes el esquema de una base (si hay) y un texto "
+    "seleccionado en el editor: puede ser una consulta SQL o una pregunta en espanol. "
+    "Si es SQL, explica en espanol, paso a paso y en pocas lineas, que hace y que "
+    "devuelve; menciona errores o riesgos si los ves. Si es una pregunta, respondela. "
+    "Responde en texto plano: sin markdown, sin bloques de codigo, lineas de maximo "
+    "100 caracteres."
+)
+
+READ_ONLY =("SELECT", "WITH", "SHOW", "DESCRIBE", "DESC", "EXPLAIN")
 
 
 def claude_exe():
@@ -56,19 +65,28 @@ def is_read_only(sql):
     return first in READ_ONLY and ";" not in sql
 
 
-def ask_claude(prompt):
+def run_claude(prompt, system):
     exe = claude_exe()
     if not exe:
         raise RuntimeError("No encontre claude.exe (instala Claude Code: npm i -g @anthropic-ai/claude-code)")
     r = subprocess.run(
         [exe, "-p", "--model", MODEL, "--tools", "", "--no-session-persistence",
-         "--system-prompt", SYSTEM],
+         "--system-prompt", system],
         input=prompt, capture_output=True, text=True, encoding="utf-8",
         timeout=TIMEOUT, cwd=os.path.expanduser("~"),
         creationflags=getattr(subprocess, "CREATE_NO_WINDOW", 0))
     if r.returncode != 0:
         raise RuntimeError((r.stderr or r.stdout).strip() or "claude termino con error")
-    return clean_sql(r.stdout)
+    return r.stdout.strip()
+
+
+def ask_claude(prompt):
+    return clean_sql(run_claude(prompt, SYSTEM))
+
+
+def as_comment(text):
+    # cada linea como comentario SQL, para que el editor siga siendo ejecutable
+    return "\n".join(("-- " + l).rstrip() for l in text.splitlines())
 
 
 def read_columns(editor, schema):
@@ -110,4 +128,28 @@ def ask(editor):
         mforms.App.get().set_status_text("Consulta de Claude ejecutada")
     else:
         mforms.Utilities.show_warning("Claude SQL", "La sentencia modifica datos o trae varias sentencias.\nNo la ejecute: revisala y correla tu si esta bien.", "OK", "", "")
+    return 0
+
+
+@ModuleInfo.plugin("claude.sql.explain", caption="Preguntar a Claude (explicar / responder en texto)",
+                   input=[wbinputs.currentSQLEditor()], pluginMenu="SQL/Utilities")
+@ModuleInfo.export(grt.INT, grt.classes.db_query_Editor)
+def explain(editor):
+    qe = editor.activeQueryEditor
+    selected = qe.selectedText or ""
+    if not selected.strip():
+        mforms.Utilities.show_message("Claude SQL", "Selecciona una consulta o escribe y selecciona una pregunta.", "OK", "", "")
+        return 1
+    schema = editor.defaultSchema
+    mforms.App.get().set_status_text("Claude esta respondiendo...")
+    try:
+        cols = read_columns(editor, schema) if schema else []
+        prompt = build_prompt(schema or "(ninguna)", cols, selected.strip())
+        answer = run_claude(prompt, SYSTEM_TEXT)
+    except Exception as e:
+        mforms.Utilities.show_error("Claude SQL", str(e), "OK", "", "")
+        return 1
+    # deja la seleccion como estaba y pone la respuesta justo debajo, sin ejecutar nada
+    qe.replaceSelection(selected.rstrip("\n") + "\n" + as_comment(answer) + "\n")
+    mforms.App.get().set_status_text("Respuesta de Claude insertada")
     return 0

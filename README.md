@@ -35,6 +35,13 @@ El plugin cambia tu texto por el SQL, deja la instrucción arriba como comentari
 el resultado en la tabla de resultados normal. Mientras Claude piensa, Workbench se queda
 congelado unos segundos.
 
+### Comandos
+
+| Comando | Qué hace |
+|---------|----------|
+| **Preguntar a Claude (instruccion -> SQL)** | Seleccionas una instrucción en español, la convierte en SQL y la ejecuta (solo si es de lectura). |
+| **Preguntar a Claude (explicar / responder en texto)** | Seleccionas una consulta ya escrita, o escribes y seleccionas una pregunta, y Claude responde en texto. La respuesta se inserta como comentario `-- ...` justo debajo, en el editor. No ejecuta nada. |
+
 ## Seguridad
 
 - Solo se ejecutan sentencias de lectura: `SELECT`, `WITH`, `SHOW`, `DESCRIBE`, `EXPLAIN`.
