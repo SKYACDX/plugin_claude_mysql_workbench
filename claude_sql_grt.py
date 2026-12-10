@@ -26,9 +26,15 @@ READ_ONLY = ("SELECT", "WITH", "SHOW", "DESCRIBE", "DESC", "EXPLAIN")
 
 
 def claude_exe():
-    p = os.path.join(os.environ.get("APPDATA", ""), "npm", "node_modules",
-                     "@anthropic-ai", "claude-code", "bin", "claude.exe")
-    return p if os.path.exists(p) else shutil.which("claude.exe") or shutil.which("claude")
+    # npm puede instalar en %APPDATA%\npm o en otro prefijo (nvm, Herd...): busca el .exe
+    # real junto a cada carpeta del PATH antes de caer en el shim claude.cmd
+    dirs = [os.path.join(os.environ.get("APPDATA", ""), "npm")]
+    dirs += os.environ.get("PATH", "").split(os.pathsep)
+    for d in dirs:
+        p = os.path.join(d, "node_modules", "@anthropic-ai", "claude-code", "bin", "claude.exe")
+        if d and os.path.exists(p):
+            return p
+    return shutil.which("claude.exe") or shutil.which("claude")
 
 
 def build_prompt(schema_name, columns, instruction):
